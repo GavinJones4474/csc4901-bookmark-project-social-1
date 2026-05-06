@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, func, select
+import requests, httpx
 from .database import get_db
 from .db_models import Follow
 from .models import (
@@ -24,13 +25,39 @@ def unfollow_user(user_id: str, db: Session = Depends(get_db)):
 
 @router.get("/{user_id}/followers", response_model=FollowersResponse, status_code=200)
 def get_followers(user_id: str, db: Session = Depends(get_db)):
-    # TODO: Implement
-    ...
+    stmt = select(Follow.follower_id).where(Follow.followee_id == user_id)
+    followed = db.execute(stmt).scalars.all()
+    stmt2 = select(func.count()).where(Follow.followee_id == user_id)
+    followed_count = db.scalar(stmt)
+    
+    followed_set = set(followed)
+    
+    #TODO figure out users address
+    #usernames = requests.get("idk/users")
+    
+    #assuming usernames is [{userId:str, "Name":str}]
+    #out = list(filter(lambda x: x["userId"] in followed_set, usernames))
+    #return {"userid":user_id, "total":followed_count, "followers":out}
+
+
 
 @router.get("/{user_id}/following", response_model=FollowingResponse, status_code=200)
 def get_following(user_id: str, db: Session = Depends(get_db)):
-    # TODO: Implement
-    ...
+    stmt = select(Follow.followee_id).where(Follow.follower_id == user_id)
+    following = db.execute(stmt).scalars.all()
+    stmt2 = select(func.count()).where(Follow.follower_id == user_id)
+    following_count = db.scalar(stmt)
+
+    #TODO figure out users address
+    #usernames = requests.get("idk/users")
+    
+    #assuming usernames is [{userId:str, "Name":str}]
+    #out = list(filter(lambda x: x["userId"] in followed_set, usernames))
+    #return {"userid":user_id, "total":followed_count, "followers":out}
+
+
+    
+
 
 @router.get("/{user_id}/stats", response_model=StatsResponse, status_code=200)
 def get_stats(user_id: str, db: Session = Depends(get_db)):
