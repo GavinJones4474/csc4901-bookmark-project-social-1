@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, func, select
 from .database import get_db
+from .db_models import Follow
 from .models import (
     FollowResponse,
     UnfollowResponse,
@@ -34,4 +35,10 @@ def get_following(user_id: str, db: Session = Depends(get_db)):
 @router.get("/{user_id}/stats", response_model=StatsResponse, status_code=200)
 def get_stats(user_id: str, db: Session = Depends(get_db)):
     # TODO: Implement
+    stmt = select(func.count()).where(Follow.follower_id == user_id)
+    follows = db.scalar(stmt)
+    stmt2 = select(func.count()).where(Follow.followee_id == user_id)
+    followers = db.scalar(stmt2)
+
+    return {"userId":user_id, "followingCount":follows, "followerCount":followers}
     ...
