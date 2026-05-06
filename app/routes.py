@@ -13,6 +13,8 @@ from .models import (
 
 router = APIRouter(prefix="/social")
 
+USER_ADDRESS = "localhost:8000"
+
 @router.post("/follow/{user_id}", response_model=FollowResponse, status_code=201)
 def follow_user(user_id: str, db: Session = Depends(get_db)):
     # TODO: Implement
@@ -33,11 +35,11 @@ def get_followers(user_id: str, db: Session = Depends(get_db)):
     followed_set = set(followed)
     
     #TODO figure out users address
-    #usernames = requests.get("idk/users")
+    usernames = requests.get(f"{USER_ADDRESS}/users")
     
     #assuming usernames is [{userId:str, "Name":str}]
-    #out = list(filter(lambda x: x["userId"] in followed_set, usernames))
-    #return {"userid":user_id, "total":followed_count, "followers":out}
+    out = list(filter(lambda x: x["userId"] in followed_set, usernames))
+    return {"userid":user_id, "total":followed_count, "followers":out}
 
 
 
@@ -48,12 +50,14 @@ def get_following(user_id: str, db: Session = Depends(get_db)):
     stmt2 = select(func.count()).where(Follow.follower_id == user_id)
     following_count = db.scalar(stmt)
 
+    following_set = set(following)
+
     #TODO figure out users address
-    #usernames = requests.get("idk/users")
+    usernames = requests.get(f"{USER_ADDRESS}/users")
     
     #assuming usernames is [{userId:str, "Name":str}]
-    #out = list(filter(lambda x: x["userId"] in followed_set, usernames))
-    #return {"userid":user_id, "total":followed_count, "followers":out}
+    out = list(filter(lambda x: x["userId"] in following_set, usernames))
+    return {"userid":user_id, "total":following_count, "followers":out}
 
 
     
