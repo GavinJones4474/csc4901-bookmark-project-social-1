@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 from datetime import datetime
 
-# POST /social/follow/{userId}
+# POST /social/follows/{userId}
 class FollowResponse(BaseModel):
     follower_id: str
     followee_id: str
@@ -9,14 +9,12 @@ class FollowResponse(BaseModel):
 
 # DELETE /social/follows/{userId}
 class UnfollowResponse(BaseModel):
-    follower_id: str
-    followee_id: str
-    created_at: datetime
+    message: str
 
 # GET /social{userId}/followers
 class FollowUser(BaseModel):
-    user_id: str
-    name: str
+    id: str
+    username: str
 
 class FollowersResponse(BaseModel):
     user_id: str
@@ -32,7 +30,7 @@ class FollowingResponse(BaseModel):
 # GET /social/{userId}/stats
 class StatsResponse(BaseModel):
     user_id: str
-    followers_count: int
+    follower_count: int
     following_count: int
 
 # Shared error response

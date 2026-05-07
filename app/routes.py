@@ -1,6 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session, func, select
-import requests, httpx
+from urllib import response
+
+from fastapi import APIRouter, Depends, HTTPException, Header
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+import requests
 from .database import get_db
 from .db_models import Follow
 from .models import (
@@ -13,12 +16,60 @@ from .models import (
 
 router = APIRouter(prefix="/social")
 
-USER_ADDRESS = "localhost:8000"
+USER_ADDRESS = "http://localhost:8000"
 
-@router.post("/follow/{user_id}", response_model=FollowResponse, status_code=201)
-def follow_user(user_id: str, db: Session = Depends(get_db)):
-    # TODO: Implement
-    ...
+# get current user from User service
+def get_current_user(authorization: str = Header(None)):
+    if not authorization:
+        raise HTTPException(status_code=401, detail="Missing token")
+
+    response = requests.get(
+        f"{USER_ADDRESS}/users/me",
+        headers={"Authorization": authorization}
+    )
+
+    if response.status_code != 200:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    return response.json()
+
+
+@router.post("/follows/{user_id}", response_model=FollowResponse, status_code=201)
+def follow_user(
+    user_id: str,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
+):
+    follower_id = current_user["id"]
+
+    if user_id == follower_id:
+        raise HTTPException(status_code=400, detail="Cannot follow yourself")
+
+    stmt = select(Follow).where(
+        Follow.follower_id == follower_id,
+        Follow.followee_id == user_id
+    )
+
+    existing = db.execute(stmt).scalar_one_or_none()
+
+    if existing:
+        raise HTTPException(status_code=409, detail="Already following user")
+
+    follow = Follow(
+        follower_id=follower_id,
+        followee_id=user_id
+    )
+
+    db.add(follow)
+    db.commit()
+    db.refresh(follow)
+
+    return {
+    "follower_id": follower_id,
+    "followee_id": user_id,
+    "created_at": follow.created_at
+    }
+
 
 @router.delete("/follows/{user_id}", response_model=UnfollowResponse, status_code=200)
 def unfollow_user(user_id: str, db: Session = Depends(get_db)):
@@ -28,36 +79,38 @@ def unfollow_user(user_id: str, db: Session = Depends(get_db)):
 @router.get("/{user_id}/followers", response_model=FollowersResponse, status_code=200)
 def get_followers(user_id: str, db: Session = Depends(get_db)):
     stmt = select(Follow.follower_id).where(Follow.followee_id == user_id)
-    followed = db.execute(stmt).scalars.all()
+    followed = db.execute(stmt).scalars().all()
     stmt2 = select(func.count()).where(Follow.followee_id == user_id)
-    followed_count = db.scalar(stmt)
+    followed_count = db.scalar(stmt2)
     
     followed_set = set(followed)
     
     #TODO figure out users address
-    usernames = requests.get(f"{USER_ADDRESS}/users")
+    response = requests.get(f"{USER_ADDRESS}/users")
+    usernames = response.json()
     
-    #assuming usernames is [{userId:str, "Name":str}]
-    out = list(filter(lambda x: x["userId"] in followed_set, usernames))
-    return {"userid":user_id, "total":followed_count, "followers":out}
+    #assuming usernames is [{user_Id:str, "Name":str}]
+    out = list(filter(lambda x: x["id"] in followed_set, usernames))
+    return {"user_id":user_id, "total":followed_count, "followers":out}
 
 
 
 @router.get("/{user_id}/following", response_model=FollowingResponse, status_code=200)
 def get_following(user_id: str, db: Session = Depends(get_db)):
     stmt = select(Follow.followee_id).where(Follow.follower_id == user_id)
-    following = db.execute(stmt).scalars.all()
+    following = db.execute(stmt).scalars().all()
     stmt2 = select(func.count()).where(Follow.follower_id == user_id)
-    following_count = db.scalar(stmt)
+    following_count = db.scalar(stmt2)
 
     following_set = set(following)
 
     #TODO figure out users address
-    usernames = requests.get(f"{USER_ADDRESS}/users")
+    response = requests.get(f"{USER_ADDRESS}/users")
+    usernames = response.json()
     
-    #assuming usernames is [{userId:str, "Name":str}]
-    out = list(filter(lambda x: x["userId"] in following_set, usernames))
-    return {"userid":user_id, "total":following_count, "followers":out}
+    #assuming usernames is [{user_Id:str, "Name":str}]
+    out = list(filter(lambda x: x["id"] in following_set, usernames))
+    return {"user_id":user_id, "total":following_count, "following":out}
 
 
     
@@ -71,5 +124,5 @@ def get_stats(user_id: str, db: Session = Depends(get_db)):
     stmt2 = select(func.count()).where(Follow.followee_id == user_id)
     followers = db.scalar(stmt2)
 
-    return {"userId":user_id, "followingCount":follows, "followerCount":followers}
+    return {"user_Id":user_id, "followingCount":follows, "followerCount":followers}
     ...
