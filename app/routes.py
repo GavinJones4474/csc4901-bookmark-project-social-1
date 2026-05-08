@@ -71,10 +71,30 @@ def follow_user(
     }
 
 
-@router.delete("/follows/{user_id}", response_model=UnfollowResponse, status_code=200)
-def unfollow_user(user_id: str, db: Session = Depends(get_db)):
-    # TODO: Implement
-    ...
+@router.delete("/follows/{user_id}", response_model=UnfollowResponse)
+def unfollow_user(
+    user_id: str,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
+):
+    follower_id = current_user["id"]
+
+    stmt = select(Follow).where(
+        Follow.follower_id == follower_id,
+        Follow.followee_id == user_id
+    )
+
+    follow = db.execute(stmt).scalar_one_or_none()
+
+    if not follow:
+        raise HTTPException(status_code=404, detail="Follow relationship not found")
+
+    db.delete(follow)
+    db.commit()
+
+    return {
+        "message": "Unfollowed successfully"
+    }
 
 @router.get("/{user_id}/followers", response_model=FollowersResponse, status_code=200)
 def get_followers(user_id: str, db: Session = Depends(get_db)):
