@@ -1,5 +1,3 @@
-from urllib import response
-
 from fastapi import APIRouter, Depends, HTTPException, Header
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
