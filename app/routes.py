@@ -14,7 +14,7 @@ from .models import (
 
 router = APIRouter(prefix="/social")
 
-USER_ADDRESS = "http://localhost:8000"
+USER_ADDRESS = "https://user-service-749592779915.us-central1.run.app"
 
 # get current user from User service
 def get_current_user(authorization: str = Header(None)):
@@ -23,7 +23,7 @@ def get_current_user(authorization: str = Header(None)):
 
     response = requests.get(
         f"{USER_ADDRESS}/users/me",
-        headers={"Authorization": authorization}
+        headers={"Authorization": authorization}, timeout=5
     )
 
     if response.status_code != 200:
@@ -98,18 +98,28 @@ def unfollow_user(
 def get_followers(user_id: str, db: Session = Depends(get_db)):
     stmt = select(Follow.follower_id).where(Follow.followee_id == user_id)
     followed = db.execute(stmt).scalars().all()
+
     stmt2 = select(func.count()).where(Follow.followee_id == user_id)
     followed_count = db.scalar(stmt2)
-    
-    followed_set = set(followed)
-    
-    #TODO figure out users address
-    response = requests.get(f"{USER_ADDRESS}/users")
-    usernames = response.json()
-    
-    #assuming usernames is [{user_Id:str, "Name":str}]
-    out = list(filter(lambda x: x["id"] in followed_set, usernames))
-    return {"user_id":user_id, "total":followed_count, "followers":out}
+
+    out = []
+
+    for follower_id in followed:
+        response = requests.get(f"{USER_ADDRESS}/users/{follower_id}", timeout=5)
+
+        if response.status_code == 200:
+            user = response.json()
+
+            out.append({
+                "id": user["id"],
+                "username": user["username"]
+            })
+
+    return {
+        "user_id": user_id,
+        "total": followed_count,
+        "followers": out
+    }
 
 
 
@@ -117,21 +127,29 @@ def get_followers(user_id: str, db: Session = Depends(get_db)):
 def get_following(user_id: str, db: Session = Depends(get_db)):
     stmt = select(Follow.followee_id).where(Follow.follower_id == user_id)
     following = db.execute(stmt).scalars().all()
+
     stmt2 = select(func.count()).where(Follow.follower_id == user_id)
     following_count = db.scalar(stmt2)
 
-    following_set = set(following)
+    out = []
 
-    #TODO figure out users address
-    response = requests.get(f"{USER_ADDRESS}/users")
-    usernames = response.json()
-    
-    #assuming usernames is [{user_Id:str, "Name":str}]
-    out = list(filter(lambda x: x["id"] in following_set, usernames))
-    return {"user_id":user_id, "total":following_count, "following":out}
+    for followee_id in following:
+        response = requests.get(f"{USER_ADDRESS}/users/{followee_id}", timeout=5)
 
+        if response.status_code == 200:
+            user = response.json()
 
-    
+            out.append({
+                "id": user["id"],
+                "username": user["username"]
+            })
+
+    return {
+        "user_id": user_id,
+        "total": following_count,
+        "following": out
+    }
+
 
 
 @router.get("/{user_id}/stats", response_model=StatsResponse, status_code=200)
@@ -142,5 +160,8 @@ def get_stats(user_id: str, db: Session = Depends(get_db)):
     stmt2 = select(func.count()).where(Follow.followee_id == user_id)
     followers = db.scalar(stmt2)
 
-    return {"user_Id":user_id, "followingCount":follows, "followerCount":followers}
-    ...
+    return {
+    "user_id": user_id,
+    "follower_count": followers,
+    "following_count": follows
+    }
